@@ -1,0 +1,9 @@
+# HPOS Chromium flags for Wayland, touch, Intel Gen8 VA-API, and 32 GB eMMC cache cap
+export CHROMIUM_FLAGS="$CHROMIUM_FLAGS \
+  --ozone-platform-hint=auto \
+  --enable-features=VaapiVideoDecodeLinuxGL,TouchpadOverscrollHistoryNavigation \
+  --disable-features=UseChromeOSDirectVideoDecoder \
+  --enable-gpu-rasterization \
+  --enable-zero-copy \
+  --disk-cache-size=104857600 \
+  --media-cache-size=52428800"

@@ -1,0 +1,42 @@
+# HPOS Custom Labwc Theme — ColorHunt Palette (#39B1D1, #D6FB61, #F6850C, #DE3E3E)
+
+border.width: 2
+padding.width: 10
+padding.height: 8
+window.handle.width: 4
+
+# Active window
+window.active.border.color: #39b1d1
+window.active.title.bg.color: #18202d
+window.active.label.text.color: #f1f5f9
+window.active.button.unpressed.image.color: #39b1d1
+window.active.button.close.unpressed.image.color: #de3e3e
+window.active.button.max.unpressed.image.color: #d6fb61
+window.active.button.iconify.unpressed.image.color: #f6850c
+window.active.button.hover.bg.color: #243044
+
+# Inactive window
+window.inactive.border.color: #253042
+window.inactive.title.bg.color: #10151e
+window.inactive.label.text.color: #94a3b8
+window.inactive.button.unpressed.image.color: #64748b
+
+# Root & context menus
+menu.width.min: 200
+menu.border.width: 2
+menu.border.color: #39b1d1
+menu.items.bg.color: #10151e
+menu.items.text.color: #f1f5f9
+menu.items.active.bg.color: #39b1d1
+menu.items.active.text.color: #0b1117
+menu.separator.color: #253042
+menu.separator.width: 1
+menu.separator.padding.height: 4
+
+# On-screen display (Alt-Tab switcher)
+osd.bg.color: #10151e
+osd.border.color: #39b1d1
+osd.border.width: 2
+osd.label.text.color: #f1f5f9
+osd.window-switcher.width: 520
+osd.window-switcher.item.active.border.width: 2

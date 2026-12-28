@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"
+
+echo "============================================================"
+echo "  HPOS Hardware Check — HP x2 Detachable 10-p000np"
+echo "============================================================"
+echo ""
+echo "[System & Memory]"
+echo "  Kernel : $(uname -r)"
+echo "  CPU    : $(awk -F: '/model name/{print $2; exit}' /proc/cpuinfo | xargs)"
+free -h
+echo ""
+echo "[Swap & ZRAM]"
+swapon --show || true
+zramctl 2>/dev/null || true
+echo ""
+echo "[Storage]"
+lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT
+echo ""
+echo "[Wi-Fi & Bluetooth]"
+nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device 2>/dev/null || true
+rfkill list 2>/dev/null || true
+echo ""
+echo "[Audio Devices (ALSA + PipeWire)]"
+aplay -l 2>/dev/null | grep -E "^card " || echo "  No ALSA playback cards found"
+arecord -l 2>/dev/null | grep -E "^card " || echo "  No ALSA capture cards found"
+wpctl status 2>/dev/null | sed -n '/Sinks:/,/Filters:/p' || true
+echo ""
+echo "[Camera Devices (V4L2)]"
+v4l2-ctl --list-devices 2>/dev/null || echo "  No /dev/video* cameras found"
+echo ""
+echo "[Intel VA-API Hardware Video Decode]"
+vainfo 2>&1 | grep -E "Driver version|VAProfileH264|VAProfileVP8" | head -n 10 || true
+echo ""
+echo "[Touchscreen & Input Devices]"
+grep -iE "Name=|touch|elan|goodix|synaptics|silead" /proc/bus/input/devices 2>/dev/null | grep "Name=" | head -n 12 || true
+echo ""
+echo "[Battery]"
+acpi -b 2>/dev/null || echo "  No battery reported"
+echo ""
+
+if [[ -t 0 ]]; then
+  echo "Interactive Tests:"
+  echo "  1) Play speaker test chime"
+  echo "  2) Record 3s microphone clip & play back"
+  echo "  3) Open live webcam preview (mpv /dev/video0)"
+  echo "  4) Run RT5640 Audio Fix"
+  echo "  q) Quit"
+  while true; do
+    read -rp "Select test [1-4/q]: " choice || break
+    case "$choice" in
+      1) speaker-test -t wav -c 2 -l 1 || true ;;
+      2)
+        echo "Recording 3 seconds..."
+        arecord -d 3 -f cd /tmp/hpos-mic-test.wav && aplay /tmp/hpos-mic-test.wav || true
+        rm -f /tmp/hpos-mic-test.wav
+        ;;
+      3)
+        if [[ -e /dev/video0 ]]; then
+          mpv --profile=low-latency --untimed av://v4l2:/dev/video0 || true
+        else
+          echo "No /dev/video0 found."
+        fi
+        ;;
+      4) hpos-audio-fix || true ;;
+      q|Q|"") break ;;
+      *) echo "Unknown choice." ;;
+    esac
+  done
+fi

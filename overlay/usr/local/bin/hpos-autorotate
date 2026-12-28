@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}/hpos"
+LOCK_FILE="$STATE_DIR/rotation.lock"
+mkdir -p "$STATE_DIR"
+
+if ! command -v monitor-sensor >/dev/null 2>&1 || ! command -v wlr-randr >/dev/null 2>&1; then
+  exit 0
+fi
+
+# Wait briefly for compositor & iio-sensor-proxy, then bind touch mapToOutput
+sleep 2
+hpos-rotate --sync >/dev/null 2>&1 || true
+
+monitor-sensor --accel 2>/dev/null | while IFS= read -r line; do
+  [[ -f "$LOCK_FILE" ]] && continue
+  TRANSFORM=""
+  case "$line" in
+    *"orientation changed: normal"*)    TRANSFORM="normal" ;;
+    *"orientation changed: bottom-up"*) TRANSFORM="180" ;;
+    *"orientation changed: left-up"*)   TRANSFORM="90" ;;
+    *"orientation changed: right-up"*)  TRANSFORM="270" ;;
+  esac
+  if [[ -n "$TRANSFORM" ]]; then
+    hpos-rotate --auto "$TRANSFORM" >/dev/null 2>&1 || true
+  fi
+done

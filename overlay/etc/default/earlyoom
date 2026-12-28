@@ -1,0 +1,4 @@
+# HPOS earlyoom configuration
+# Prevents 2 GB RAM hard-freezes by gracefully terminating runaway browser tabs
+# while protecting core desktop, terminal, and network services.
+EARLYOOM_ARGS="-r 3600 -m 5 -s 10 --avoid '(^|/)(systemd|labwc|waybar|foot|tmux|sshd|NetworkManager|pipewire|wireplumber|greetd)$' --prefer '(^|/)(chromium|firefox-esr|Web Content|Isolated Web Co)$'"

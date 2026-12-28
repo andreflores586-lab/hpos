@@ -1,0 +1,41 @@
+{
+  "policies": {
+    "DisableTelemetry": true,
+    "DisablePocket": true,
+    "EnableTrackingProtection": {
+      "Value": true,
+      "Cryptomining": true,
+      "Fingerprinting": true
+    },
+    "Preferences": {
+      "dom.ipc.processCount": {
+        "Value": 2,
+        "Status": "default"
+      },
+      "media.ffmpeg.vaapi.enabled": {
+        "Value": true,
+        "Status": "default"
+      },
+      "gfx.webrender.all": {
+        "Value": true,
+        "Status": "default"
+      },
+      "browser.tabs.unloadOnLowMemory": {
+        "Value": true,
+        "Status": "default"
+      },
+      "media.eme.enabled": {
+        "Value": true,
+        "Status": "default"
+      },
+      "apz.gtk.kinetic_scroll.enabled": {
+        "Value": true,
+        "Status": "default"
+      },
+      "browser.cache.disk.capacity": {
+        "Value": 102400,
+        "Status": "default"
+      }
+    }
+  }
+}

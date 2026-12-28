@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=HPOS Hardware Check
+Comment=Test Wi-Fi, speakers, microphone, webcam, touchscreen, and VA-API
+Exec=foot -T "HPOS Hardware Check" /usr/local/bin/hpos-hardware-check
+Icon=utilities-system-monitor
+Terminal=false
+Categories=System;Settings;

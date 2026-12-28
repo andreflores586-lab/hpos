@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# HPOS Top-Bar Focus-or-Launch Helper for AG, Web (Chromium), and Terminal (foot)
+# If the app already has an open Wayland toplevel window, raise & focus it;
+# otherwise launch a new instance.
+
+focus_matching_app_id() {
+  local pattern="$1"
+  command -v wlrctl >/dev/null 2>&1 || return 1
+
+  local matched_id
+  matched_id="$(wlrctl toplevel list 2>/dev/null | awk -F': ' -v pat="$pattern" '
+    tolower($1) ~ pat { print $1; exit }
+  ' || true)"
+
+  if [[ -n "$matched_id" ]]; then
+    wlrctl toplevel focus "app_id:${matched_id}" >/dev/null 2>&1 && return 0
+  fi
+  return 1
+}
+
+case "${1:-}" in
+  ag|antigravity)
+    if ! focus_matching_app_id 'antigravity'; then
+      exec hpos-antigravity
+    fi
+    ;;
+  web|chromium)
+    if ! focus_matching_app_id '^chromium$'; then
+      exec chromium
+    fi
+    ;;
+  terminal|foot)
+    if ! focus_matching_app_id '^foot$'; then
+      exec foot
+    fi
+    ;;
+  *)
+    echo "Usage: hpos-app-toggle {ag|web|terminal}" >&2
+    exit 1
+    ;;
+esac

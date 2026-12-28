@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ITEMS="Lock Screen\nHardware Check\nFix Audio (RT5640)\nToggle On-Screen Keyboard\nRotate Screen\nToggle Auto-Rotate Lock\nSuspend (s2idle)\nReboot\nPower Off"
+if [[ -e /run/live/medium ]]; then
+  ITEMS="Install HPOS to 32 GB eMMC\n${ITEMS}"
+fi
+
+CHOICE="$(printf '%b' "$ITEMS" | fuzzel --dmenu --prompt 'HPOS > ' || true)"
+
+case "$CHOICE" in
+  "Install HPOS to 32 GB eMMC") foot -T "Install HPOS" sudo hpos-install ;;
+  "Lock Screen")                swaylock -f -c 10151e ;;
+  "Hardware Check")             foot -T "HPOS Hardware Check" hpos-hardware-check ;;
+  "Fix Audio (RT5640)")         foot -T "HPOS Audio Fix" hpos-audio-fix ;;
+  "Toggle On-Screen Keyboard")  hpos-osk-toggle ;;
+  "Rotate Screen")              hpos-rotate ;;
+  "Toggle Auto-Rotate Lock")    hpos-rotate --toggle-lock ;;
+  "Suspend (s2idle)")           swaylock -f -c 10151e && systemctl suspend ;;
+  "Reboot")                     systemctl reboot ;;
+  "Power Off")                  systemctl poweroff ;;
+  *)                            exit 0 ;;
+esac

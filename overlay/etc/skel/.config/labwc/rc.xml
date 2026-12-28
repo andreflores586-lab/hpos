@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<labwc_config>
+  <core>
+    <decoration>server</decoration>
+    <gap>0</gap>
+  </core>
+
+  <theme>
+    <name>HPOS</name>
+    <cornerRadius>8</cornerRadius>
+    <font place="ActiveWindow">
+      <name>AnnotationM Nerd Font</name>
+      <size>10</size>
+      <weight>bold</weight>
+    </font>
+    <font place="InactiveWindow">
+      <name>AnnotationM Nerd Font</name>
+      <size>10</size>
+    </font>
+    <font place="MenuItem">
+      <name>AnnotationM Nerd Font</name>
+      <size>10</size>
+    </font>
+    <font place="OnScreenDisplay">
+      <name>AnnotationM Nerd Font</name>
+      <size>10</size>
+    </font>
+  </theme>
+
+  <keyboard>
+    <default/>
+    <repeatRate>30</repeatRate>
+    <repeatDelay>400</repeatDelay>
+
+    <!-- Core launchers -->
+    <keybind key="W-Return">
+      <action name="Execute" command="foot"/>
+    </keybind>
+    <keybind key="W-space">
+      <action name="Execute" command="fuzzel"/>
+    </keybind>
+    <keybind key="W-d">
+      <action name="Execute" command="fuzzel"/>
+    </keybind>
+    <keybind key="W-a">
+      <action name="Execute" command="hpos-antigravity"/>
+    </keybind>
+    <keybind key="W-b">
+      <action name="Execute" command="chromium"/>
+    </keybind>
+    <keybind key="W-S-b">
+      <action name="Execute" command="firefox-esr"/>
+    </keybind>
+    <keybind key="W-k">
+      <action name="Execute" command="hpos-osk-toggle"/>
+    </keybind>
+    <keybind key="W-r">
+      <action name="Execute" command="hpos-rotate"/>
+    </keybind>
+    <keybind key="W-l">
+      <action name="Execute" command="swaylock -f -c 10151e"/>
+    </keybind>
+
+    <!-- Window management -->
+    <keybind key="A-F4">
+      <action name="Close"/>
+    </keybind>
+    <keybind key="W-q">
+      <action name="Close"/>
+    </keybind>
+    <keybind key="W-f">
+      <action name="ToggleMaximize"/>
+    </keybind>
+    <keybind key="W-m">
+      <action name="ToggleShowDesktop"/>
+    </keybind>
+    <keybind key="W-Left">
+      <action name="SnapToEdge" direction="left"/>
+    </keybind>
+    <keybind key="W-Right">
+      <action name="SnapToEdge" direction="right"/>
+    </keybind>
+
+    <!-- HP x2 Hardware Media, Volume Rocker & Brightness Keys -->
+    <keybind key="XF86AudioRaiseVolume">
+      <action name="Execute" command="hpos-osd vol-up"/>
+    </keybind>
+    <keybind key="XF86AudioLowerVolume">
+      <action name="Execute" command="hpos-osd vol-down"/>
+    </keybind>
+    <keybind key="XF86AudioMute">
+      <action name="Execute" command="hpos-osd vol-mute"/>
+    </keybind>
+    <keybind key="XF86AudioMicMute">
+      <action name="Execute" command="hpos-osd mic-mute"/>
+    </keybind>
+    <keybind key="XF86MonBrightnessUp">
+      <action name="Execute" command="hpos-osd bri-up"/>
+    </keybind>
+    <keybind key="XF86MonBrightnessDown">
+      <action name="Execute" command="hpos-osd bri-down"/>
+    </keybind>
+    <keybind key="Print">
+      <action name="Execute" command="sh -c 'mkdir -p ~/Pictures &amp;&amp; grim ~/Pictures/screenshot-$(date +%Y%m%d-%H%M%S).png'"/>
+    </keybind>
+  </keyboard>
+
+  <libinput>
+    <device category="touchpad">
+      <naturalScroll>yes</naturalScroll>
+      <tap>yes</tap>
+      <tapButtonMap>lrm</tapButtonMap>
+      <pointerSpeed>0.2</pointerSpeed>
+    </device>
+    <device category="touch">
+      <naturalScroll>yes</naturalScroll>
+      <!-- Keep identity matrix: wlroots wlr_cursor rotates touch & stylus natively via mapToOutput -->
+      <calibrationMatrix>1 0 0 0 1 0</calibrationMatrix>
+    </device>
+  </libinput>
+
+  <!-- Omit deviceName so Labwc binds all touchscreens & styluses to the panel output -->
+  <touch mapToOutput="" mouseEmulation="no"/>
+  <tablet mapToOutput="" mouseEmulation="no"/>
+
+  <windowRules>
+    <!-- Single sleek Chromium tab bar (no duplicate X); keep clean titlebar on AG app window -->
+    <windowRule identifier="chromium" serverDecoration="no"/>
+    <windowRule identifier="hpos-antigravity" serverDecoration="yes"/>
+    <windowRule identifier="chrome-antigravity*" serverDecoration="yes"/>
+    <windowRule identifier="firefox-esr" serverDecoration="yes"/>
+    <!-- Open all normal application windows maximized (leave dialogs/popups natural size) -->
+    <windowRule identifier="*" type="normal">
+      <action name="Maximize"/>
+    </windowRule>
+  </windowRules>
+</labwc_config>

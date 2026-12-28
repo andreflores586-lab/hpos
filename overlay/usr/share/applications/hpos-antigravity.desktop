@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Antigravity Web App
+Comment=Launch Google AI Antigravity in standalone Chromium PWA mode
+Exec=/usr/local/bin/hpos-antigravity
+Icon=web-browser
+Terminal=false
+Categories=Network;Development;

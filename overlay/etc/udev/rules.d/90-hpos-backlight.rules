@@ -1,0 +1,2 @@
+# HPOS: Allow users in the video group to adjust display backlight via brightnessctl without sudo
+ACTION=="add", SUBSYSTEM=="backlight", RUN+="/bin/chgrp video /sys/class/backlight/%k/brightness", RUN+="/bin/chmod g+w /sys/class/backlight/%k/brightness"

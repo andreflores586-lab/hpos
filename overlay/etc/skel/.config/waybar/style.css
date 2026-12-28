@@ -1,0 +1,124 @@
+/* HPOS Waybar — ColorHunt Palette (#39B1D1, #D6FB61, #F6850C, #DE3E3E) */
+* {
+  font-family: "AnnotationM Nerd Font", "Noto Sans", sans-serif;
+  font-size: 12px;
+  min-height: 0;
+}
+
+window#waybar {
+  background-color: rgba(16, 21, 30, 0.95);
+  color: #f1f5f9;
+  border-bottom: 2px solid #39b1d1;
+}
+
+#custom-launcher,
+#custom-antigravity,
+#custom-browser,
+#custom-terminal,
+#custom-installer,
+#custom-osk,
+#custom-rotate,
+#custom-power,
+#backlight,
+#pulseaudio,
+#network,
+#battery,
+#clock,
+#tray {
+  padding: 0 10px;
+  margin: 4px 2px;
+  border-radius: 7px;
+  background-color: #18202d;
+  color: #f1f5f9;
+  border: 1px solid #263245;
+}
+
+#custom-launcher {
+  background-color: #39b1d1;
+  color: #0b1117;
+  border-color: #39b1d1;
+  font-weight: bold;
+}
+
+#custom-antigravity {
+  background-color: #d6fb61;
+  color: #0b1117;
+  border-color: #d6fb61;
+  font-weight: bold;
+}
+
+#custom-browser {
+  border-color: #39b1d1;
+}
+
+#custom-terminal {
+  border-color: #d6fb61;
+  color: #d6fb61;
+  font-weight: bold;
+}
+
+#custom-installer {
+  background-color: #f6850c;
+  color: #0b1117;
+  border-color: #f6850c;
+  font-weight: bold;
+}
+
+#custom-osk {
+  border-color: #39b1d1;
+  color: #39b1d1;
+  font-weight: bold;
+}
+
+#custom-rotate {
+  border-color: #f6850c;
+  color: #f6850c;
+  font-weight: bold;
+}
+
+#custom-power {
+  background-color: #de3e3e;
+  color: #ffffff;
+  border-color: #de3e3e;
+  font-weight: bold;
+}
+
+#taskbar button {
+  padding: 0 8px;
+  margin: 4px 2px;
+  border-radius: 7px;
+  background-color: #18202d;
+  color: #cbd5e1;
+  border: 1px solid #263245;
+}
+
+#taskbar button.active {
+  background-color: #39b1d1;
+  color: #0b1117;
+  border-color: #39b1d1;
+  font-weight: bold;
+}
+
+#clock {
+  border-color: #39b1d1;
+  font-weight: bold;
+}
+
+#battery.charging {
+  border-color: #d6fb61;
+  color: #d6fb61;
+}
+
+#battery.warning {
+  background-color: #f6850c;
+  color: #0b1117;
+  border-color: #f6850c;
+  font-weight: bold;
+}
+
+#battery.critical {
+  background-color: #de3e3e;
+  color: #ffffff;
+  border-color: #de3e3e;
+  font-weight: bold;
+}

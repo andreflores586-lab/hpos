@@ -1,0 +1,12 @@
+# HPOS greetd configuration (Live mode: autologin to Labwc on vt 7)
+# hpos-install automatically switches this to tuigreet login on installed systems.
+[terminal]
+vt = 7
+
+[default_session]
+command = "tuigreet --time --remember --cmd /usr/local/bin/hpos-session"
+user = "_greetd"
+
+[initial_session]
+command = "/usr/local/bin/hpos-session"
+user = "user"

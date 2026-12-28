@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# HPOS Audio Recovery Helper (HP x2 10-p000np / bytcr-rt5640)
+# Restarts PipeWire/WirePlumber cleanly without overwriting ALSA UCM routing,
+# unmutes default sink/source, and sets a comfortable 40% startup volume.
+
+QUIET=0
+[[ "${1:-}" == "--quiet" ]] && QUIET=1
+
+log() {
+  [[ "$QUIET" -eq 0 ]] && echo "$@" || true
+}
+
+log "=== HPOS Audio Recovery (HP x2 10-p000np / bytcr-rt5640) ==="
+
+if [[ "$QUIET" -eq 0 ]]; then
+  log "[1/2] Restarting PipeWire & WirePlumber..."
+  systemctl --user restart pipewire pipewire-pulse wireplumber || true
+  sleep 2
+fi
+
+log "[2/2] Unmuting default audio output/input and setting gentle 40% volume..."
+wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 >/dev/null 2>&1 || true
+wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.40 >/dev/null 2>&1 || true
+wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 0 >/dev/null 2>&1 || true
+wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 1.00 >/dev/null 2>&1 || true
+
+if [[ "$QUIET" -eq 0 ]]; then
+  wpctl status 2>/dev/null | sed -n '/Audio/,/Video/p' || true
+  echo ""
+  echo "Done. Test speakers: pw-play /usr/share/sounds/alsa/Front_Center.wav"
+  echo "Test mic: timeout -s INT 4 pw-record /tmp/mic.wav; mpv /tmp/mic.wav"
+  read -rp "Press Enter to close..." _ || true
+fi

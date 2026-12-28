@@ -1,0 +1,363 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# HPOS Guided Live-to-eMMC Installer (Interactive whiptail TUI + --unattended CLI)
+# Designed for HP x2 Detachable 10-p000np (32 GB eMMC, 2 GB RAM, dual UEFI).
+
+if [[ "$EUID" -ne 0 ]]; then
+  echo "Please run as root: sudo hpos-install" >&2
+  exit 1
+fi
+
+UNATTENDED=0
+TARGET_DISK=""
+USERNAME=""
+USERPASS=""
+HOSTNAME="hpos"
+TIMEZONE="Europe/Lisbon"
+KEYMAP="pt"
+SERIAL_CONSOLE=0
+AUTO_YES=0
+AUTOLOGIN=0
+
+usage() {
+  cat <<'EOF'
+Usage: sudo hpos-install [options]
+
+Interactive mode (default):
+  sudo hpos-install
+
+Unattended mode (for automation / QEMU verification):
+  sudo hpos-install --unattended --disk /dev/vda --user myuser --password mypass \
+    [--hostname hpos] [--timezone Europe/Lisbon] [--keymap pt] \
+    [--autologin] [--serial-console] --yes
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --unattended)     UNATTENDED=1; shift ;;
+    --disk)           TARGET_DISK="$2"; shift 2 ;;
+    --user)           USERNAME="$2"; shift 2 ;;
+    --password)       USERPASS="$2"; shift 2 ;;
+    --hostname)       HOSTNAME="$2"; shift 2 ;;
+    --timezone)       TIMEZONE="$2"; shift 2 ;;
+    --keymap)         KEYMAP="$2"; shift 2 ;;
+    --autologin)      AUTOLOGIN=1; shift ;;
+    --serial-console) SERIAL_CONSOLE=1; shift ;;
+    --yes)            AUTO_YES=1; shift ;;
+    -h|--help)        usage; exit 0 ;;
+    *)                echo "Unknown option: $1" >&2; usage; exit 1 ;;
+  esac
+done
+
+find_squashfs() {
+  local cand
+  for cand in \
+    /run/live/medium/live/filesystem.squashfs \
+    /lib/live/mount/medium/live/filesystem.squashfs \
+    /cdrom/live/filesystem.squashfs; do
+    if [[ -f "$cand" ]]; then
+      echo "$cand"
+      return 0
+    fi
+  done
+  return 1
+}
+
+SQUASHFS="$(find_squashfs || true)"
+if [[ -z "$SQUASHFS" ]]; then
+  echo "ERROR: Could not locate live filesystem.squashfs." >&2
+  echo "hpos-install must be run from the booted HPOS Live USB." >&2
+  exit 1
+fi
+
+# Determine live USB backing disk so we never offer to wipe it
+LIVE_SRC="$(findmnt -n -o SOURCE /run/live/medium 2>/dev/null || findmnt -n -o SOURCE /lib/live/mount/medium 2>/dev/null || true)"
+LIVE_PKNAME=""
+if [[ -n "$LIVE_SRC" ]]; then
+  LIVE_PKNAME="$(lsblk -no PKNAME "$LIVE_SRC" 2>/dev/null | head -n1 || true)"
+fi
+
+if [[ "$UNATTENDED" -eq 0 ]]; then
+  command -v whiptail >/dev/null 2>&1 || { echo "whiptail not found" >&2; exit 1; }
+
+  whiptail --title "HPOS Installer (HP x2 10-p000np)" --msgbox \
+    "Welcome to HPOS!\n\nThis installer will wipe your selected internal disk (e.g. 32 GB eMMC) and install HPOS (Debian 13 Trixie + Labwc Wayland + 3 GB ZRAM + 2 GB swapfile + dual 64/32-bit UEFI).\n\nPress OK to select the target disk." 13 68
+
+  DISK_OPTIONS=()
+  while IFS= read -r line; do
+    dev="$(awk '{print $1}' <<<"$line")"
+    size="$(awk '{print $2}' <<<"$line")"
+    model="$(cut -d' ' -f3- <<<"$line")"
+    base="${dev#/dev/}"
+    [[ -n "$LIVE_PKNAME" && "$base" == "$LIVE_PKNAME" ]] && continue
+    [[ "$base" == loop* || "$base" == zram* || "$base" == sr* || "$base" == mmcblk*boot* || "$base" == mmcblk*rpmb* ]] && continue
+    DISK_OPTIONS+=("$dev" "$size — ${model:-Internal Disk}")
+  done < <(lsblk -dpno NAME,SIZE,MODEL | grep -E '^/dev/(mmcblk|nvme|sd|vd)')
+
+  if [[ ${#DISK_OPTIONS[@]} -eq 0 ]]; then
+    whiptail --title "No Target Disk Found" --msgbox "No installable internal disk was detected." 8 54
+    exit 1
+  fi
+
+  TARGET_DISK="$(whiptail --title "Select Target Disk (WILL BE WIPED)" \
+    --menu "Choose the internal eMMC/disk to wipe and install HPOS onto:" 15 70 6 \
+    "${DISK_OPTIONS[@]}" 3>&1 1>&2 2>&3)"
+
+  USERNAME="$(whiptail --title "Create User Account" \
+    --inputbox "Enter your Linux username (lowercase letters/digits):" 10 60 "user" \
+    3>&1 1>&2 2>&3)"
+
+  while true; do
+    USERPASS="$(whiptail --title "Set Password for $USERNAME" \
+      --passwordbox "Enter password for $USERNAME:" 10 60 \
+      3>&1 1>&2 2>&3)"
+    USERPASS2="$(whiptail --title "Confirm Password" \
+      --passwordbox "Re-enter password for $USERNAME:" 10 60 \
+      3>&1 1>&2 2>&3)"
+    if [[ -n "$USERPASS" && "$USERPASS" == "$USERPASS2" ]]; then
+      break
+    fi
+    whiptail --title "Password Mismatch" --msgbox "Passwords were empty or did not match. Please try again." 8 56
+  done
+
+  HOSTNAME="$(whiptail --title "System Hostname" \
+    --inputbox "Enter hostname for this machine:" 10 60 "$HOSTNAME" \
+    3>&1 1>&2 2>&3)"
+
+  if whiptail --title "Login Mode" --yesno \
+    "Enable automatic login directly to the Labwc touch desktop on boot?\n\n(Choose No for a password login screen via tuigreet.)" 10 64 --defaultno; then
+    AUTOLOGIN=1
+  fi
+
+  DISK_INFO="$(lsblk -dpno SIZE,MODEL "$TARGET_DISK" 2>/dev/null || echo "$TARGET_DISK")"
+  whiptail --title "FINAL WARNING — DATA LOSS" --yesno \
+    "ALL DATA ON $TARGET_DISK ($DISK_INFO) WILL BE PERMANENTLY ERASED!\n\nUser: $USERNAME\nHostname: $HOSTNAME\nKeyboard: $KEYMAP\nTimezone: $TIMEZONE\n\nProceed with installation?" 15 68 --defaultno
+  AUTO_YES=1
+fi
+
+if [[ -z "$TARGET_DISK" || -z "$USERNAME" || -z "$USERPASS" ]]; then
+  echo "ERROR: --disk, --user, and --password are required." >&2
+  exit 1
+fi
+if [[ "$AUTO_YES" -ne 1 ]]; then
+  echo "ERROR: Pass --yes in unattended mode to confirm wiping $TARGET_DISK." >&2
+  exit 1
+fi
+if [[ ! -b "$TARGET_DISK" ]]; then
+  echo "ERROR: $TARGET_DISK is not a block device." >&2
+  exit 1
+fi
+if ! [[ "$USERNAME" =~ ^[a-z_][a-z0-9_-]*$ ]]; then
+  echo "ERROR: Invalid username '$USERNAME'." >&2
+  exit 1
+fi
+
+TARGET_MNT="/mnt/hpos-target"
+cleanup() {
+  set +e
+  for mp in \
+    "$TARGET_MNT/sys/firmware/efi/efivars" \
+    "$TARGET_MNT/run" \
+    "$TARGET_MNT/sys" \
+    "$TARGET_MNT/proc" \
+    "$TARGET_MNT/dev/pts" \
+    "$TARGET_MNT/dev" \
+    "$TARGET_MNT/boot/efi" \
+    "$TARGET_MNT"; do
+    mountpoint -q "$mp" 2>/dev/null && umount -lf "$mp" 2>/dev/null
+  done
+}
+trap cleanup EXIT
+
+echo "=== [1/7] Partitioning $TARGET_DISK (GPT: 512 MiB ESP + ext4 root) ==="
+swapoff -a 2>/dev/null || true
+# Unmount any existing partitions on target disk
+for p in "${TARGET_DISK}"*; do
+  [[ "$p" == "$TARGET_DISK" ]] && continue
+  umount -lf "$p" 2>/dev/null || true
+done
+
+wipefs -af "$TARGET_DISK"
+parted -s "$TARGET_DISK" \
+  mklabel gpt \
+  mkpart "HPOS_EFI" fat32 1MiB 513MiB \
+  set 1 esp on \
+  mkpart "HPOS_ROOT" ext4 513MiB 100%
+
+partprobe "$TARGET_DISK" || true
+udevadm settle || sleep 2
+
+if [[ "$TARGET_DISK" =~ [0-9]$ ]]; then
+  PART_EFI="${TARGET_DISK}p1"
+  PART_ROOT="${TARGET_DISK}p2"
+else
+  PART_EFI="${TARGET_DISK}1"
+  PART_ROOT="${TARGET_DISK}2"
+fi
+
+for _ in $(seq 1 15); do
+  [[ -b "$PART_EFI" && -b "$PART_ROOT" ]] && break
+  sleep 1
+done
+[[ -b "$PART_EFI" && -b "$PART_ROOT" ]] || { echo "Partitions did not appear!" >&2; exit 1; }
+
+echo "=== [2/7] Formatting $PART_EFI (FAT32) and $PART_ROOT (ext4) ==="
+mkfs.vfat -F 32 -n HPOS_EFI "$PART_EFI"
+mkfs.ext4 -F -L HPOS_ROOT "$PART_ROOT"
+
+mkdir -p "$TARGET_MNT"
+mount -o noatime "$PART_ROOT" "$TARGET_MNT"
+mkdir -p "$TARGET_MNT/boot/efi"
+mount "$PART_EFI" "$TARGET_MNT/boot/efi"
+
+echo "=== [3/7] Extracting HPOS root filesystem from $SQUASHFS ==="
+unsquashfs -f -d "$TARGET_MNT" "$SQUASHFS"
+
+echo "=== [4/7] Creating 2 GiB fallback swapfile and /etc/fstab ==="
+fallocate -l 2G "$TARGET_MNT/swapfile" 2>/dev/null || dd if=/dev/zero of="$TARGET_MNT/swapfile" bs=1M count=2048 status=progress
+chmod 600 "$TARGET_MNT/swapfile"
+mkswap "$TARGET_MNT/swapfile"
+
+UUID_ROOT="$(blkid -s UUID -o value "$PART_ROOT")"
+UUID_EFI="$(blkid -s UUID -o value "$PART_EFI")"
+
+cat > "$TARGET_MNT/etc/fstab" <<EOF
+# HPOS /etc/fstab — HP x2 Detachable 10-p000np
+UUID=$UUID_ROOT  /          ext4  defaults,noatime,commit=60,errors=remount-ro  0  1
+UUID=$UUID_EFI   /boot/efi  vfat  umask=0077                                    0  2
+/swapfile        none       swap  sw,pri=10                                     0  0
+EOF
+
+echo "=== [5/7] Configuring hostname, locale, keyboard, user, and greetd ==="
+echo "$HOSTNAME" > "$TARGET_MNT/etc/hostname"
+cat > "$TARGET_MNT/etc/hosts" <<EOF
+127.0.0.1 localhost
+127.0.1.1 $HOSTNAME
+::1       localhost ip6-localhost ip6-loopback
+EOF
+
+echo "$TIMEZONE" > "$TARGET_MNT/etc/timezone"
+ln -sf "/usr/share/zoneinfo/$TIMEZONE" "$TARGET_MNT/etc/localtime"
+
+cat > "$TARGET_MNT/etc/default/keyboard" <<EOF
+XKBMODEL="pc105"
+XKBLAYOUT="$KEYMAP"
+XKBVARIANT=""
+XKBOPTIONS=""
+BACKSPACE="guess"
+EOF
+
+# Remove live-only desktop installer entry & live-config greetd wait drop-in
+rm -f "$TARGET_MNT/usr/share/applications/hpos-install.desktop"
+rm -f "$TARGET_MNT/etc/systemd/system/greetd.service.d/10-hpos-live.conf"
+
+if [[ "$AUTOLOGIN" -eq 1 ]]; then
+  cat > "$TARGET_MNT/etc/greetd/config.toml" <<EOF
+[terminal]
+vt = 7
+
+[default_session]
+command = "tuigreet --time --remember --cmd /usr/local/bin/hpos-session"
+user = "_greetd"
+
+[initial_session]
+command = "/usr/local/bin/hpos-session"
+user = "$USERNAME"
+EOF
+else
+  cat > "$TARGET_MNT/etc/greetd/config.toml" <<EOF
+[terminal]
+vt = 7
+
+[default_session]
+command = "tuigreet --time --remember --cmd /usr/local/bin/hpos-session"
+user = "_greetd"
+EOF
+fi
+
+GRUB_CMDLINE="quiet splash"
+if [[ "$SERIAL_CONSOLE" -eq 1 ]]; then
+  GRUB_CMDLINE="console=ttyS0,115200n8 console=tty0"
+fi
+
+cat > "$TARGET_MNT/etc/default/grub" <<EOF
+GRUB_DEFAULT=0
+GRUB_TIMEOUT=2
+GRUB_DISTRIBUTOR="HPOS"
+GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE"
+GRUB_CMDLINE_LINUX=""
+EOF
+
+echo "=== [6/7] Finalizing target chroot (user creation, removing live-boot, dual UEFI GRUB) ==="
+mount --bind /dev "$TARGET_MNT/dev"
+mount --bind /dev/pts "$TARGET_MNT/dev/pts"
+mount -t proc proc "$TARGET_MNT/proc"
+mount -t sysfs sysfs "$TARGET_MNT/sys"
+mount --bind /run "$TARGET_MNT/run"
+if [[ -d /sys/firmware/efi/efivars ]]; then
+  mount --bind /sys/firmware/efi/efivars "$TARGET_MNT/sys/firmware/efi/efivars" || true
+fi
+
+chroot "$TARGET_MNT" /usr/bin/env \
+  USERNAME="$USERNAME" \
+  USERPASS="$USERPASS" \
+  SERIAL_CONSOLE="$SERIAL_CONSOLE" \
+  DEBIAN_FRONTEND=noninteractive \
+  bash -euxo pipefail -c '
+  # Remove live-only packages and live passwordless sudo rule
+  apt-get purge -y live-boot live-boot-initramfs-tools live-config live-config-systemd 2>/dev/null || true
+  apt-get autoremove -y 2>/dev/null || true
+  rm -f /etc/sudoers.d/99-hpos-live
+
+  # Remove temporary live user if installer user has a different name
+  if [[ "$USERNAME" != "user" ]] && id -u user >/dev/null 2>&1; then
+    userdel -rf user || true
+  fi
+  id -u live >/dev/null 2>&1 && userdel -rf live || true
+
+  # Create or update target user with all hardware groups
+  if ! id -u "$USERNAME" >/dev/null 2>&1; then
+    useradd -m -s /bin/bash -G sudo,audio,video,input,plugdev,netdev,bluetooth,render "$USERNAME"
+  else
+    usermod -aG sudo,audio,video,input,plugdev,netdev,bluetooth,render "$USERNAME"
+  fi
+  printf "%s:%s\n" "$USERNAME" "$USERPASS" | chpasswd
+  passwd -l root || true
+
+  # Ensure user owns skeleton configs cleanly
+  mkdir -p "/home/$USERNAME/.config"
+  cp -rn /etc/skel/.config/. "/home/$USERNAME/.config/" || true
+  chown -R "$USERNAME:$USERNAME" "/home/$USERNAME"
+
+  # Keep serial getty enabled only if requested for automated test
+  if [[ "$SERIAL_CONSOLE" -eq 1 ]]; then
+    systemctl enable serial-getty@ttyS0.service || true
+  else
+    systemctl disable serial-getty@ttyS0.service 2>/dev/null || true
+  fi
+
+  systemctl enable NetworkManager.service bluetooth.service earlyoom.service greetd.service iio-sensor-proxy.service fstrim.timer || true
+
+  # Install dual UEFI GRUB bootloaders (64-bit EFI + 32-bit EFI removable fallback)
+  grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=HPOS --recheck || true
+  grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable --no-nvram --recheck
+  grub-install --target=i386-efi --efi-directory=/boot/efi --removable --no-nvram --recheck
+
+  update-grub
+  update-initramfs -u -k all
+'
+
+echo "=== [7/7] Syncing disk and finishing ==="
+sync
+
+if [[ "$UNATTENDED" -eq 0 ]]; then
+  if whiptail --title "HPOS Installation Complete!" --yesno \
+    "HPOS has been installed onto $TARGET_DISK!\n\n- Root filesystem: ext4 (noatime)\n- Memory: 3 GB zstd ZRAM + 2 GB fallback swapfile + earlyoom\n- Bootloader: Dual 64-bit & 32-bit UEFI GRUB\n- User: $USERNAME\n\nReboot now? (Remove the USB drive when the screen turns off.)" 15 68; then
+    cleanup
+    systemctl reboot
+  fi
+else
+  echo "HPOS_INSTALL_SUCCESS"
+fi

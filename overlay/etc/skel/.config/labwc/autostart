@@ -1,0 +1,33 @@
+#!/bin/sh
+# HPOS Labwc Wayland session autostart
+
+# Custom ColorHunt geometric wallpaper (falls back to deep obsidian #10151e)
+if [ -f /usr/share/hpos/wallpaper.png ]; then
+  swaybg -i /usr/share/hpos/wallpaper.png -m fill >/dev/null 2>&1 &
+else
+  swaybg -c '#10151e' >/dev/null 2>&1 &
+fi
+
+# Top touch-friendly status & quick-launch bar
+waybar >/dev/null 2>&1 &
+
+# Lightweight Wayland notifications
+mako >/dev/null 2>&1 &
+
+# NetworkManager & Bluetooth system tray applets
+nm-applet --indicator >/dev/null 2>&1 &
+blueman-applet >/dev/null 2>&1 &
+
+# Bind touchscreen & stylus to panel output, start gesture daemon & auto-rotation
+(sleep 1 && hpos-rotate --sync) >/dev/null 2>&1 &
+hpos-autorotate >/dev/null 2>&1 &
+
+# Ensure default PipeWire audio output is unmuted at a gentle 40% volume (leave RT5640 routing to ALSA UCM)
+(sleep 2 && wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 && wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.40) >/dev/null 2>&1 &
+
+# Safe screen blanking + lock (avoids buggy HP x2 10-p0XX deep sleep/lid wake)
+swayidle -w \
+  timeout 300 'swaylock -f -c 10151e' \
+  timeout 360 'wlr-randr --output "$(wlr-randr | awk "/^[^ ]/{print \$1; exit}")" --off' \
+  resume 'wlr-randr --output "$(wlr-randr | awk "/^[^ ]/{print \$1; exit}")" --on' \
+  before-sleep 'swaylock -f -c 10151e' >/dev/null 2>&1 &

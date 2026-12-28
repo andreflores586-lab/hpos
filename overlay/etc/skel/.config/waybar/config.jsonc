@@ -1,0 +1,122 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 38,
+  "spacing": 4,
+  "modules-left": [
+    "custom/launcher",
+    "custom/antigravity",
+    "custom/browser",
+    "custom/terminal",
+    "custom/installer",
+    "wlr/taskbar"
+  ],
+  "modules-right": [
+    "custom/osk",
+    "custom/rotate",
+    "backlight",
+    "pulseaudio",
+    "network",
+    "battery",
+    "tray",
+    "clock",
+    "custom/power"
+  ],
+  "custom/launcher": {
+    "format": "Apps",
+    "tooltip-format": "App Launcher (Super+Space)",
+    "on-click": "fuzzel"
+  },
+  "custom/antigravity": {
+    "format": "AG",
+    "tooltip-format": "Google AI Antigravity Web App (focus or launch)",
+    "on-click": "hpos-app-toggle ag"
+  },
+  "custom/browser": {
+    "format": "Web",
+    "tooltip-format": "Chromium Browser (focus or launch)",
+    "on-click": "hpos-app-toggle web"
+  },
+  "custom/terminal": {
+    "format": ">_",
+    "tooltip-format": "Terminal (focus or launch)",
+    "on-click": "hpos-app-toggle terminal"
+  },
+  "custom/installer": {
+    "exec": "test -e /run/live/medium && echo 'Install' || echo ''",
+    "interval": 60,
+    "tooltip-format": "Install HPOS to 32 GB eMMC",
+    "on-click": "foot -T 'Install HPOS' sudo hpos-install"
+  },
+  "wlr/taskbar": {
+    "format": "{icon}",
+    "icon-size": 18,
+    "tooltip-format": "{title}",
+    "ignore-list": [
+      "foot",
+      "Terminal",
+      "chromium",
+      "Chromium",
+      "hpos-antigravity",
+      "chrome-antigravity.google.com__-Default"
+    ],
+    "on-click": "activate",
+    "on-click-middle": "close"
+  },
+  "custom/osk": {
+    "format": "KB",
+    "tooltip-format": "Toggle On-Screen Keyboard (Super+K)",
+    "on-click": "hpos-osk-toggle"
+  },
+  "custom/rotate": {
+    "format": "Rot",
+    "tooltip-format": "Tap: Rotate 90 deg | Right-click: Toggle auto-rotate lock",
+    "on-click": "hpos-rotate",
+    "on-click-right": "hpos-rotate --toggle-lock"
+  },
+  "backlight": {
+    "format": "Bri {percent}%",
+    "tooltip-format": "Tap: Brightness & Volume sliders",
+    "on-click": "hpos-sliders",
+    "on-scroll-up": "hpos-osd bri-up",
+    "on-scroll-down": "hpos-osd bri-down"
+  },
+  "pulseaudio": {
+    "format": "Vol {volume}%",
+    "format-muted": "Muted",
+    "tooltip-format": "Tap: Volume & Brightness sliders | Right-click: Mute",
+    "on-click": "hpos-sliders",
+    "on-click-right": "hpos-osd vol-mute",
+    "on-scroll-up": "hpos-osd vol-up",
+    "on-scroll-down": "hpos-osd vol-down"
+  },
+  "network": {
+    "format-wifi": "WiFi {signalStrength}%",
+    "format-ethernet": "Eth",
+    "format-disconnected": "No Net",
+    "tooltip-format": "{essid} ({ipaddr})",
+    "on-click": "foot -T 'Network' nmtui"
+  },
+  "battery": {
+    "states": {
+      "warning": 25,
+      "critical": 12
+    },
+    "format": "Bat {capacity}%",
+    "format-charging": "Chg {capacity}%",
+    "format-plugged": "AC {capacity}%"
+  },
+  "tray": {
+    "icon-size": 18,
+    "spacing": 6
+  },
+  "clock": {
+    "format": "{:%H:%M}",
+    "tooltip-format": "{:%A, %d %B %Y}"
+  },
+  "custom/power": {
+    "format": "Pwr",
+    "tooltip-format": "Power & Hardware Menu",
+    "on-click": "hpos-powermenu"
+  }
+}

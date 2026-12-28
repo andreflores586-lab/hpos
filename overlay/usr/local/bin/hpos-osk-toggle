@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if pgrep -x wvkbd-mobintl >/dev/null 2>&1; then
+  pkill -x wvkbd-mobintl
+else
+  exec wvkbd-mobintl \
+    -L 260 \
+    -H 270 \
+    --bg 10151e \
+    --fg 18202d \
+    --fg-sp 222d3f \
+    --press 39b1d1 \
+    --press-sp f6850c \
+    --text f1f5f9 \
+    --text-sp d6fb61 \
+    >/dev/null 2>&1 &
+fi

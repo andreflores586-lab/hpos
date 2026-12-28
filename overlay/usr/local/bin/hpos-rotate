@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# HPOS Screen, Touchscreen & Gesture Rotation Helper for Labwc 0.8+ (wlroots 0.18)
+# Maps touch & stylus devices to the active panel output with an IDENTITY libinput
+# calibrationMatrix so wlroots's wlr_cursor natively applies output->transform ONCE
+# (avoiding double rotation), then restarts hpos-gestures in the matching orientation.
+
+STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}/hpos"
+LOCK_FILE="$STATE_DIR/rotation.lock"
+CUR_FILE="$STATE_DIR/rotation.state"
+RC_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/labwc/rc.xml"
+mkdir -p "$STATE_DIR"
+
+get_output() {
+  wlr-randr 2>/dev/null | awk '/^[^ ]/{print $1; exit}'
+}
+
+notify() {
+  if command -v notify-send >/dev/null 2>&1; then
+    notify-send -t 2000 "HPOS Display" "$1" || true
+  fi
+}
+
+reconfigure_labwc() {
+  labwc --reconfigure >/dev/null 2>&1 \
+    || pkill -HUP -u "${USER:-$(id -un)}" -x labwc >/dev/null 2>&1 \
+    || true
+}
+
+ensure_labwc_output_mapping() {
+  local out="$1"
+  [[ -f "$RC_FILE" ]] || return 0
+
+  local changed
+  changed="$(python3 - "$RC_FILE" "$out" <<'PYEOF'
+import re, sys
+
+rc_path, out_name = sys.argv[1:3]
+with open(rc_path, "r", encoding="utf-8") as f:
+    orig = f.read()
+
+text = orig
+
+# Map default touchscreen (no deviceName attribute -> matches all touchscreens)
+touch_tag = f'<touch mapToOutput="{out_name}" mouseEmulation="no"/>'
+if re.search(r'<touch\b[^>]*/>', text):
+    text = re.sub(r'<touch\b[^>]*/>', touch_tag, text, count=1)
+else:
+    text = text.replace("</labwc_config>", f"  {touch_tag}\n</labwc_config>", 1)
+
+# Map stylus/tablet input to the same output
+tablet_tag = f'<tablet mapToOutput="{out_name}" mouseEmulation="no"/>'
+if re.search(r'<tablet\b[^>]*/>', text):
+    text = re.sub(r'<tablet\b[^>]*/>', tablet_tag, text, count=1)
+else:
+    text = text.replace("</labwc_config>", f"  {tablet_tag}\n</labwc_config>", 1)
+
+# Always enforce identity calibrationMatrix so libinput never double-rotates
+text = re.sub(
+    r'<calibrationMatrix>[^<]*</calibrationMatrix>',
+    '<calibrationMatrix>1 0 0 0 1 0</calibrationMatrix>',
+    text,
+)
+
+if text != orig:
+    with open(rc_path, "w", encoding="utf-8") as f:
+        f.write(text)
+    print("changed")
+else:
+    print("unchanged")
+PYEOF
+)"
+
+  if [[ "$changed" == "changed" ]]; then
+    reconfigure_labwc
+  fi
+}
+
+sync_gestures() {
+  if command -v hpos-gestures >/dev/null 2>&1; then
+    hpos-gestures --restart >/dev/null 2>&1 &
+  fi
+}
+
+if [[ "${1:-}" == "--toggle-lock" ]]; then
+  if [[ -f "$LOCK_FILE" ]]; then
+    rm -f "$LOCK_FILE"
+    notify "Auto-rotation UNLOCKED"
+  else
+    touch "$LOCK_FILE"
+    notify "Auto-rotation LOCKED"
+  fi
+  exit 0
+fi
+
+OUT="$(get_output)"
+if [[ -z "$OUT" ]]; then
+  echo "No Wayland output detected" >&2
+  exit 1
+fi
+
+if [[ "${1:-}" == "--sync" ]]; then
+  if [[ ! -f "$CUR_FILE" ]]; then
+    echo "normal" > "$CUR_FILE"
+  fi
+  ensure_labwc_output_mapping "$OUT"
+  sync_gestures
+  exit 0
+fi
+
+AUTO_MODE=0
+if [[ "${1:-}" == "--auto" ]]; then
+  AUTO_MODE=1
+  shift
+fi
+
+if [[ -n "${1:-}" ]]; then
+  NEXT="$1"
+else
+  CUR="$(cat "$CUR_FILE" 2>/dev/null || echo normal)"
+  case "$CUR" in
+    normal) NEXT="90" ;;
+    90)     NEXT="180" ;;
+    180)    NEXT="270" ;;
+    *)      NEXT="normal" ;;
+  esac
+  # Manual tap locks auto-rotate so the accelerometer doesn't fight user choice
+  touch "$LOCK_FILE"
+fi
+
+# Ensure touch & stylus are mapped to this output BEFORE applying output transform
+ensure_labwc_output_mapping "$OUT"
+wlr-randr --output "$OUT" --transform "$NEXT"
+echo "$NEXT" > "$CUR_FILE"
+sync_gestures
+
+if [[ "$AUTO_MODE" -eq 0 ]]; then
+  notify "Rotation: $NEXT"
+fi

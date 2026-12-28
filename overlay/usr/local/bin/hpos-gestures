@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# HPOS Touchscreen Navigation Gestures Daemon (lisgd + wtype)
+# Provides macOS / Android-style multi-finger window & shell gestures on the
+# HP x2 Detachable 10-p000np Synaptics SYNP1000 touchscreen, automatically
+# following screen rotation state from hpos-rotate.
+#
+# Gestures:
+#   3-finger swipe Left        -> Next open window (Alt+Tab)
+#   3-finger swipe Right       -> Previous open window (Alt+Shift+Tab)
+#   3-finger swipe Down        -> Toggle Show Desktop (Super+M)
+#   3-finger swipe Up          -> Toggle Maximize Window (Super+F)
+#   1-finger swipe Up (Bottom) -> Apps Launcher (fuzzel)
+#   2-finger swipe Up (Bottom) -> Toggle On-Screen Keyboard
+
+STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}/hpos"
+CUR_FILE="$STATE_DIR/rotation.state"
+mkdir -p "$STATE_DIR"
+
+if ! command -v lisgd >/dev/null 2>&1; then
+  exit 0
+fi
+
+if [[ "${1:-}" == "--stop" ]]; then
+  pkill -u "${USER:-$(id -un)}" -x lisgd >/dev/null 2>&1 || true
+  exit 0
+fi
+
+if [[ "${1:-}" == "--restart" ]]; then
+  pkill -u "${USER:-$(id -un)}" -x lisgd >/dev/null 2>&1 || true
+  sleep 0.15
+fi
+
+# Avoid spawning duplicate daemons if already running
+if pgrep -u "${USER:-$(id -un)}" -x lisgd >/dev/null 2>&1; then
+  exit 0
+fi
+
+detect_touch_device() {
+  local dev=""
+
+  # Primary: ask libinput for the exact device with touch capability (not touchpad/stylus)
+  if command -v libinput >/dev/null 2>&1; then
+    dev="$(libinput list-devices 2>/dev/null | awk '
+      /^Device:/ { name = $0; kernel = ""; caps = "" }
+      /^Kernel:/ { kernel = $2 }
+      /^Capabilities:/ {
+        caps = $0
+        if (caps ~ /(^|[[:space:]])touch([[:space:]]|$)/ && name !~ /Stylus|Touchpad/) {
+          print kernel
+          exit
+        }
+      }
+    ')"
+  fi
+
+  # Fallback: scan sysfs event device names
+  if [[ -z "$dev" ]]; then
+    local name_file name ev
+    for name_file in /sys/class/input/event*/device/name; do
+      [[ -r "$name_file" ]] || continue
+      name="$(cat "$name_file" 2>/dev/null || true)"
+      case "$name" in
+        *Touchscreen*|*SYNP1000*)
+          if [[ "$name" != *Stylus* ]]; then
+            ev="$(basename "$(dirname "$(dirname "$name_file")")")"
+            dev="/dev/input/$ev"
+            break
+          fi
+          ;;
+      esac
+    done
+  fi
+
+  printf '%s' "$dev"
+}
+
+TOUCH_DEV="$(detect_touch_device)"
+if [[ -z "$TOUCH_DEV" || ! -r "$TOUCH_DEV" ]]; then
+  exit 0
+fi
+
+CUR_ROT="$(cat "$CUR_FILE" 2>/dev/null || echo normal)"
+case "$CUR_ROT" in
+  90)  ORIENT=1 ;;
+  180) ORIENT=2 ;;
+  270) ORIENT=3 ;;
+  *)   ORIENT=0 ;;
+esac
+
+exec lisgd \
+  -d "$TOUCH_DEV" \
+  -o "$ORIENT" \
+  -t 120 \
+  -r 25 \
+  -m 650 \
+  -g "3,RL,*,M,R,wtype -M alt -k Tab -m alt" \
+  -g "3,LR,*,M,R,wtype -M alt -M shift -k Tab -m shift -m alt" \
+  -g "3,UD,*,M,R,wtype -M logo -k m -m logo" \
+  -g "3,DU,*,M,R,wtype -M logo -k f -m logo" \
+  -g "1,DU,B,S,R,fuzzel" \
+  -g "2,DU,B,S,R,hpos-osk-toggle"

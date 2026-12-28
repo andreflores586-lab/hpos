@@ -1,0 +1,11 @@
+font=AnnotationM Nerd Font 10
+background-color=#10151e
+text-color=#f1f5f9
+border-color=#39b1d1
+border-size=2
+border-radius=8
+default-timeout=5000
+padding=10
+
+[urgency=high]
+border-color=#de3e3e

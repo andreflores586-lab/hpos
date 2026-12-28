@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/hpos/antigravity.conf"
+ANTIGRAVITY_URL="https://antigravity.google.com"
+
+if [[ -r "$CONF" ]]; then
+  # shellcheck disable=SC1090
+  source "$CONF"
+fi
+
+URL="${1:-$ANTIGRAVITY_URL}"
+exec chromium --app="$URL" --class="hpos-antigravity" --user-data-dir="${XDG_CONFIG_HOME:-$HOME/.config}/chromium-antigravity"

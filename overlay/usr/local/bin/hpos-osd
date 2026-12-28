@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# HPOS Hardware Key Handler with clean replacing OSD notifications (Mako)
+# Usage:
+#   hpos-osd vol-up | vol-down | vol-mute | mic-mute
+#   hpos-osd bri-up | bri-down
+
+notify_osd() {
+  local title="$1"
+  local body="$2"
+  local tag="$3"
+  if command -v notify-send >/dev/null 2>&1; then
+    notify-send -t 1400 -h "string:x-canonical-private-synchronous:$tag" "$title" "$body" || true
+  fi
+}
+
+get_vol_text() {
+  local raw pct
+  raw="$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null || true)"
+  if [[ "$raw" == *"[MUTED]"* ]]; then
+    echo "Muted"
+  else
+    pct="$(awk '{printf "%d%%", ($2 * 100) + 0.5}' <<< "$raw" 2>/dev/null || echo "")"
+    echo "${pct:-OK}"
+  fi
+}
+
+get_mic_text() {
+  local raw
+  raw="$(wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null || true)"
+  if [[ "$raw" == *"[MUTED]"* ]]; then
+    echo "Muted"
+  else
+    echo "Active"
+  fi
+}
+
+get_bri_text() {
+  local cur max
+  cur="$(brightnessctl get 2>/dev/null || echo 0)"
+  max="$(brightnessctl max 2>/dev/null || echo 100)"
+  if [[ "$max" -gt 0 ]]; then
+    echo "$(( (cur * 100 + max / 2) / max ))%"
+  else
+    echo "OK"
+  fi
+}
+
+case "${1:-}" in
+  vol-up)
+    wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 >/dev/null 2>&1 || true
+    wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+ >/dev/null 2>&1 || true
+    notify_osd "Volume" "$(get_vol_text)" "hpos-vol"
+    ;;
+  vol-down)
+    wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- >/dev/null 2>&1 || true
+    notify_osd "Volume" "$(get_vol_text)" "hpos-vol"
+    ;;
+  vol-mute)
+    wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle >/dev/null 2>&1 || true
+    notify_osd "Volume" "$(get_vol_text)" "hpos-vol"
+    ;;
+  mic-mute)
+    wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle >/dev/null 2>&1 || true
+    notify_osd "Microphone" "$(get_mic_text)" "hpos-mic"
+    ;;
+  bri-up)
+    brightnessctl -q set +10% >/dev/null 2>&1 || true
+    notify_osd "Brightness" "$(get_bri_text)" "hpos-bri"
+    ;;
+  bri-down)
+    # Keep minimum 5% so the tablet screen can never accidentally go pitch black
+    brightnessctl -q -n 5% set 10%- >/dev/null 2>&1 || true
+    notify_osd "Brightness" "$(get_bri_text)" "hpos-bri"
+    ;;
+  *)
+    echo "Usage: hpos-osd {vol-up|vol-down|vol-mute|mic-mute|bri-up|bri-down}" >&2
+    exit 1
+    ;;
+esac

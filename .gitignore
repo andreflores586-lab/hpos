@@ -1,0 +1,22 @@
+# Build artifacts and generated images
+build/
+dist/
+*.iso
+*.img
+*.qcow2
+*.squashfs
+*.log
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Editor & OS temporary files
+.DS_Store
+Thumbs.db
+*~
+*.swp
+*.swo
+.vscode/
+.idea/

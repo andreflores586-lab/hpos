@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install HPOS to eMMC
+Comment=Wipe 32 GB internal eMMC and permanently install HPOS
+Exec=foot -T "Install HPOS" sudo /usr/local/bin/hpos-install
+Icon=system-software-install
+Terminal=false
+Categories=System;
