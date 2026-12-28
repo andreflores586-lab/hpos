@@ -2,9 +2,9 @@ name: Lint & Config Validation
 
 on:
   push:
-    branches: [main]
+    branches: [main, initial-release]
   pull_request:
-    branches: [main]
+    branches: [main, initial-release]
 
 jobs:
   lint:
